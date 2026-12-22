@@ -1,0 +1,12 @@
+晚安茶 · 自然声来源
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+选取不超过 30 秒的片段，滤除低频杂声，调整响度并转为立体声 AAC。播放时交叉淡化循环。
+
+雨声 calpo_rain.ogg — Pablo Jiménez Mateo
+https://github.com/pablojimenezmateo/Rainyrainsounds/tree/82a96a283688e978ea056c08b57025e9a3ff6017#sound-licenses
+
+下列三段取自 Blanket 的独立 CC0 录音
+https://github.com/rafaelmardojai/blanket/blob/89a0c289efc2fb3a6c0f302166011fb90798211e/SOUNDS_LICENSING.md
+溪水 stream.ogg — gluckose https://freesound.org/people/gluckose/sounds/333987/
+鸟鸣 birds.ogg — kvgarlic，Porrumentzio 编辑 https://freesound.org/people/kvgarlic/sounds/156826/
+风声 wind.ogg — felix.blume，Porrumentzio 编辑 https://freesound.org/people/felix.blume/sounds/217506/
