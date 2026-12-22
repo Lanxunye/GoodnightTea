@@ -10,7 +10,7 @@ import FeaturePlayback
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
     let url = root.appendingPathComponent("take.m4a")
-    let mix = try StudioMix(url: url, kind: .white, tone: .brass)
+    let mix = try StudioMix(url: url, tone: .brass)
     mix.engine.mainMixerNode.outputVolume = 0
     mix.levels(noise: 0.2, candle: 0)
     try mix.start()

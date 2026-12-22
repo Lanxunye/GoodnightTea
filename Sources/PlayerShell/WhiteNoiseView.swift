@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 @MainActor final class WhiteNoiseViewModel: ObservableObject {
     @Published var snapshot = WhiteNoiseSnapshot()
-    @Published var selectedSource: WhiteNoiseSource = .procedural(.pink)
+    @Published var selectedSource: WhiteNoiseSource = .nature(.rain)
     @Published var volume = WhiteNoiseEngine.defaultSafeVolume
     @Published var timerMinutes = 0
     @Published var fadeSeconds = 2
@@ -147,8 +147,8 @@ import UniformTypeIdentifiers
         case WhiteNoiseEngineError.invalidDuration: "定时或淡入淡出时间无效。"
         case WhiteNoiseEngineError.missingOrInvalidEnvironmentLicense: "环境声必须填写明确的许可证和归属信息。"
         case WhiteNoiseEngineError.environmentFileUnavailable: "环境声文件不可读。"
-        case WhiteNoiseEngineError.noPreparedSource: "请先选择一种白噪音。"
-        default: "白噪音操作失败：\(error.localizedDescription)"
+        case WhiteNoiseEngineError.noPreparedSource: "请先选择一种自然声。"
+        default: "自然声操作失败：\(error.localizedDescription)"
         }
     }
 }
@@ -171,9 +171,6 @@ package struct WhiteNoiseView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 80))], spacing: 10) {
                         ForEach(NatureSound.allCases, id: \.self) { sound in
                             sourceButton(.nature(sound), icon: sound.symbol)
-                        }
-                        ForEach(ProceduralNoiseKind.allCases) { kind in
-                            sourceButton(.procedural(kind), icon: "waveform")
                         }
                     }
                     if let sound = model.importedSound {

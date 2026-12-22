@@ -37,11 +37,9 @@ fun playbackPlan(mode: Mode, sleepAtEnd: Boolean) = PlaybackPlan(
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     val bell by lazy { Loop(this) }
-    val beat by lazy { Loop(this) }
     val fire by lazy { Loop(this) }
     var preset by androidx.compose.runtime.mutableIntStateOf(0)
-    var beatTime by androidx.compose.runtime.mutableIntStateOf(0)
-    fun stopProps() { bell.stop(); beat.stop(); fire.stop() }
+    fun stopProps() { bell.stop(); fire.stop() }
     inner class Local : Binder() { val service get() = this@PlaybackService }
     private val handler = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("listening", MODE_PRIVATE) }

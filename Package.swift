@@ -21,14 +21,6 @@ let package = Package(
         .target(name: "FeaturePlayback", dependencies: ["TeaAudioCore"]),
         .target(name: "FeatureWhiteNoise", dependencies: ["TeaAudioCore"], resources: [.process("Resources")]),
         .target(name: "FeatureProps", dependencies: ["TeaAudioCore"],
-                exclude: [
-                    "Resources/PropSounds/GelWetSquelch.wav",
-                    "Resources/PropSounds/SlimeWetSquelch.mp3",
-                    "Resources/PropSounds/GelStickySqueeze.wav",
-                    "Resources/PropSounds/GelStretch.wav",
-                    "Resources/PropSounds/SlimeStickySqueeze.mp3",
-                    "Resources/PropSounds/SlimeStretch.mp3"
-                ],
                 resources: [.process("Resources")]),
         .testTarget(name: "ListeningTests", dependencies: ["PlayerShell", "TeaAudioCore", "TeaLibrary", "FeaturePlayback", "FeatureProps", "FeatureWhiteNoise"]),
     ]

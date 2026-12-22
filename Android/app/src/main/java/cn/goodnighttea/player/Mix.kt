@@ -36,31 +36,6 @@ fun monoWav(data: ByteArray): ShortArray {
     error("音效格式异常")
 }
 
-enum class Noise(val title: String) { White("白"), Pink("粉红"), Brown("棕") }
-
-class Generator(private val rng: Random = Random.Default) {
-    private var a = 0f
-    private var b = 0f
-    private var c = 0f
-    private var brown = 0f
-    fun sample(type: Noise): Float {
-        val w = rng.nextFloat() * 2 - 1
-        return when (type) {
-            Noise.White -> w
-            Noise.Pink -> {
-                a = .99765f * a + w * .099046f
-                b = .963f * b + w * .2965164f
-                c = .57f * c + w * 1.0526913f
-                (a + b + c + w * .1848f) * .28f
-            }
-            Noise.Brown -> {
-                brown = (.995f * brown + w * .09f).coerceIn(-1f, 1f)
-                brown
-            }
-        }
-    }
-}
-
 class Effect {
     @Volatile var until = 0L
     @Volatile var tone = 0
@@ -75,8 +50,6 @@ class Mix {
     val gel = Effect()
     var nature = 0
     var flame = 0
-    @Volatile var beat = 0
-    @Volatile var beatGain = .15f
     fun reset() {
         bell.until = 0
         gel.until = 0
@@ -85,7 +58,6 @@ class Mix {
     }
     @Volatile var noise = .2f
     @Volatile var fire = .2f
-    @Volatile var type = Noise.White
     @Volatile var running = true
     @Volatile var ready = false
     private val taps = ConcurrentLinkedQueue<Int>()
@@ -94,13 +66,11 @@ class Mix {
     suspend fun write(context: Context, target: File) = withContext(Dispatchers.IO) {
         fun load(id: Int) = context.resources.openRawResource(id).use { monoWav(it.readBytes()) }
         val bed = load(if (flame == 0) R.raw.fire_bed else R.raw.fire_long)
-        val base = listOf(R.raw.rain_mix,R.raw.stream_mix,R.raw.birds_mix,R.raw.wind_mix).getOrNull(nature)?.let(::load)
+        val base = listOf(R.raw.rain_mix,R.raw.stream_mix,R.raw.birds_mix,R.raw.wind_mix).get(nature).let(::load)
         val sounds = (bellSingles + bellLoops + gels).associateWith { load(it) }
-        val sine = FloatArray(RATE) { (7800 * kotlin.math.sin(2 * Math.PI * it / RATE)).toFloat() }
         var bellPos = 0
         var gelPos = 0
         val active = mutableListOf<Pair<ShortArray, Int>>()
-        val random = Generator()
         val output = AudioTrack.Builder().setAudioFormat(AudioFormat.Builder()
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).setSampleRate(RATE)
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
@@ -128,17 +98,15 @@ class Mix {
                     val rub = if (gel.until > now) sounds[gels[gel.tone]] else null
                     if (ring == null) bellPos = 0
                     if (rub == null) gelPos = 0
-                    val half = beat / 2
                     repeat(bytes.size / 4) { i ->
-                        var value = bed[frame % bed.size] * fire + (base?.get(frame % base.size)?.toFloat() ?: (random.sample(type) * 5000)) * noise
+                        var value = bed[frame % bed.size] * fire + base[frame % base.size].toFloat() * noise
                         if (ring != null) value += ring[bellPos++ % ring.size] * .4f
                         if (rub != null) value += rub[gelPos++ % rub.size] * .35f
                         for ((sound, offset) in active) {
                             if (offset + i < sound.size) value += sound[offset + i] * .4f
                         }
                         for (side in -1..1 step 2) {
-                            val tone = if (half == 0) 0f else sine[(frame % RATE) * (180 + side * half) % RATE] * beatGain
-                            val sample = (value + tone).toInt().coerceIn(-32768,32767)
+                            val sample = value.toInt().coerceIn(-32768,32767)
                             if (sample != 0) audible = true
                             pcm.putShort(sample.toShort())
                         }

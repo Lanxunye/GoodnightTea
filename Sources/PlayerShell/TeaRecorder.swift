@@ -8,8 +8,7 @@ import TeaLibrary
 
 private func prepareMix(_ url: URL, source: WhiteNoiseSource, tone: BellTone, flame: CandleSound) async throws -> sending StudioMix {
     switch source {
-    case .procedural(let kind): return try StudioMix(url: url, kind: kind, tone: tone, flame: flame)
-    case .nature(let nature): return try StudioMix(url: url, kind: .pink, tone: tone, nature: nature, flame: flame)
+    case .nature(let nature): return try StudioMix(url: url, tone: tone, nature: nature, flame: flame)
     case .environment: throw StudioError.sample
     }
 }
@@ -18,12 +17,10 @@ private func prepareMix(_ url: URL, source: WhiteNoiseSource, tone: BellTone, fl
     enum State { case idle, busy, recording, ready, preview }
     @Published private(set) var state = State.idle
     @Published var microphone = false
-    @Published var source = WhiteNoiseSource.procedural(.pink)
+    @Published var source = WhiteNoiseSource.nature(.rain)
     @Published var flame = CandleSound.soft
     @Published var tone = BellTone.brass { didSet { mix?.selectEffects(tone, texture) } }
     @Published var texture = GelSound.organic { didSet { mix?.selectEffects(tone, texture) } }
-    @Published var beat: BeatPreset? { didSet { applyBeat() } }
-    @Published var beatVolume = 0.12 { didSet { applyBeat() } }
     lazy var bellTimer = StudioEffectTimer { [weak self] enabled in
         self?.mix?.repeatEffect(isBell: true, enabled: enabled)
     }
@@ -45,7 +42,6 @@ private func prepareMix(_ url: URL, source: WhiteNoiseSource, tone: BellTone, fl
     private var file: URL?
     var hasDraft: Bool { state == .ready || state == .preview }
     private func applyLevels() { mix?.levels(noise: noise, candle: candle) }
-    private func applyBeat() { mix?.selectBeat(beat, volume: beatVolume) }
 
     func trigger(bell: Bool) { mix?.accent(isBell: bell) }
 
@@ -81,7 +77,6 @@ private func prepareMix(_ url: URL, source: WhiteNoiseSource, tone: BellTone, fl
                 applyLevels()
                 try mix?.start()
                 mix?.selectEffects(tone, texture)
-                applyBeat()
             }
             try ProtectedStorage.secure(url, level: .afterFirstUnlock)
             file = url

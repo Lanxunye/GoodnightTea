@@ -667,7 +667,7 @@ actor AVPropSoundFeedback: PropSoundFeedback {
 
 enum PropSoundAssetCatalog {
     static let slimeResourceNames = [
-        "GelGelKnead", "GelWetRub", "GelOrganic"
+        "GelGelKnead", "GelWetRub", "GelOrganic", "GelStickySqueeze"
     ]
     static let candleResourceNames = ["CandleCrackleLong", "CandleCrackleLoop"]
 

@@ -127,18 +127,16 @@ package struct VirtualPropsView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @ObservedObject var model: VirtualPropsViewModel
     private enum Tool {
-        case bell, slime, candle, beat
+        case bell, slime, candle
 
         var title: String {
             switch self {
             case .bell: VirtualPropKind.bell.displayName
             case .slime: VirtualPropKind.slime.displayName
             case .candle: VirtualPropKind.candle.displayName
-            case .beat: "脑波"
             }
         }
     }
-    @StateObject private var beat = BeatPlayer()
     @State private var expandedProp: Tool = .bell
     @AppStorage("props.bell.tone") private var tone = BellTone.brass
     @AppStorage("props.bell.duration") private var duration = 5
@@ -150,24 +148,22 @@ package struct VirtualPropsView: View {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
                             bellAndSlime
-                            candleAndBeat
+                            candleTile
                         }
                         VStack(spacing: 8) {
                             HStack(spacing: 8) { bellAndSlime }
-                            HStack(spacing: 8) { candleAndBeat }
+                            HStack(spacing: 8) { candleTile }
                         }
                     }
                     switch expandedProp {
                     case .bell: expandedBell
                     case .slime: expandedSlime
                     case .candle: candleCard
-                    case .beat: BeatPanel(enabled: model.soundEnabled, audio: beat)
                     }
                     DisclosureGroup("辅助反馈") { settings }.padding()
                 }.padding()
             }
             .modifier(TeaSurface())
-            .modifier(BeatLifecycle(audio: beat, enabled: model.soundEnabled && !studioOpen))
             .onAppear { if model.snapshot.candleState == .lit || model.snapshot.candleScheduledAt != nil { expandedProp = .candle } }
             .onAppear {
                 model.tone = tone
@@ -226,9 +222,8 @@ package struct VirtualPropsView: View {
         compactProp(.slime, icon: "drop.fill", color: .teal)
     }
 
-    @ViewBuilder private var candleAndBeat: some View {
+    @ViewBuilder private var candleTile: some View {
         compactProp(.candle, icon: model.snapshot.candleState == .lit ? "flame.fill" : "flame", color: .orange)
-        compactProp(.beat, icon: beat.deadline == nil ? "moon.stars.fill" : "waveform", color: .indigo)
     }
 
     private func compactProp(_ prop: Tool, icon: String, color: Color) -> some View {
@@ -359,7 +354,7 @@ package struct VirtualPropsView: View {
                     Text("距离熄灭 \(deadline, style: .timer)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("轻点烛身即可操作。烛火声可与音乐和双耳节拍一起播放。")
+                Text("轻点烛身即可操作。烛火声可与音乐一起播放。")
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }.frame(maxWidth: .infinity).padding(.vertical, 8)
         }
