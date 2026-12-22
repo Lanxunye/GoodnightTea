@@ -5,6 +5,9 @@ from pathlib import Path
 rate = 44100
 for folder in (Path('Sources/FeatureProps/Resources/PropSounds'), Path('Android/app/src/main/res/raw')):
     for file in sorted(folder.iterdir()):
+        # Never overwrite the CC0 fireplace recording or its mix excerpt.
+        if file.name in {"CandleCrackleLong.mp3", "candle.mp3", "fire_long.wav"}:
+            continue
         name = file.stem.lower()
         if not re.match('hand|bell|gel|slime|fire|candle', name):
             continue
