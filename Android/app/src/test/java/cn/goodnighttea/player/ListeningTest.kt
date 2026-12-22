@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ListeningTest {
     @Test fun noisePresetRoundTripAndBounds() {
-        val bed = Bed("rain", .25f, 2, 60)
+        val bed = Bed("pink", .25f, 2, 60)
         assertEquals(bed, Bed.decode(bed.encode()))
         assertNull(Bed.decode("../outside|0.1|2|30"))
         assertNull(Bed.decode("brown|NaN|2|10"))
@@ -46,6 +46,21 @@ class ListeningTest {
         val history = List(7) { Day(steps=4000.0) } + Day(steps=99999.0)
         assertTrue(suggestion(Day(steps=5000.0),history).startsWith("自然"))
         assertFalse(suggestion(Day(steps=4999.0),history).startsWith("自然"))
+    }
+    @Test fun stereoBeatFrequencies() {
+        for (hz in listOf(2,6,10,16)) {
+            val bytes = java.io.File("src/main/res/raw/beat$hz.wav").readBytes()
+            val input = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            assertEquals(2,input.getShort(22).toInt())
+            val start = bytes.size - RATE*4
+            for (c in 0..1) {
+                val crossings = (1 until RATE).count {
+                    val index = start + it*4 + c*2
+                    input.getShort(index-4) <= 0 && input.getShort(index) > 0
+                }
+                assertEquals(180 + (2*c-1)*hz/2,crossings)
+            }
+        }
     }
     @Test fun tagSearchAndExport() {
         val t = Track("a", "雨声/夜", "", 999, 1, tags = "ASMR", extension = "wav")
@@ -91,6 +106,16 @@ class ListeningTest {
         assertTrue(runCatching { monoWav(wavHeader(10) + byteArrayOf(0)) }.isFailure)
     }
 
+    @Test fun noiseIsFiniteAndDistinct() {
+        val signals = Noise.entries.map { kind ->
+            val generator = Generator(kotlin.random.Random(42))
+            List(RATE) { generator.sample(kind) }.also { signal ->
+                assertTrue(signal.all { it.isFinite() })
+                assertTrue(signal.any { it > 0.01f })
+            }
+        }
+        assertEquals(3, signals.distinct().size)
+    }
     private val first = Track("a", "Wind", "茶室", 60_000, 1)
     private val last = Track("b", "Rain", "古街", 120_000, 2)
     private val tracks = listOf(first, last)

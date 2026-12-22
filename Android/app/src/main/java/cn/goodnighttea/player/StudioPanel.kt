@@ -24,12 +24,20 @@ fun Mixer(state: StudioState, now: Long) {
         EffectPanel(mix,false,now)
         Text("点 + 秒数开始计时，再点可续时。两种音效可同时使用。",style=MaterialTheme.typography.bodySmall)
     }
+    Sheet("脑波 · 双耳节拍") {
+        var i by remember { mutableIntStateOf(beats.indexOf(mix.beat)+1) }
+        Choices(listOf("关闭")+beats.map { "$it Hz" },i) { i=it; mix.beat=beats.getOrNull(it-1) ?: 0 }
+        if (i>0) {
+            Text("左右声道分别录制，建议戴耳机低音量试听。")
+            Gain("节拍",mix.beatGain) { mix.beatGain=it }
+        }
+    }
     Sheet("底声与烛火") {
         var base by remember { mutableIntStateOf(mix.nature) }
         var flame by remember { mutableIntStateOf(mix.flame) }
-        val titles=listOf("雨声","溪水","鸟鸣","风声")
+        val titles=listOf("雨声","溪水","鸟鸣","风声","白噪音","粉红噪音","棕噪音")
         if (state.recording) Text(titles[base]) else Choices(titles,base) {
-            base=it; mix.nature=it
+            base=it; mix.nature=it; mix.type=Noise.entries.getOrNull(it-4) ?: Noise.White
         }
         Gain("底声",mix.noise) { mix.noise=it }
         if (!state.recording) Segments(listOf("室内壁炉","长烛火"),flame) { flame=it; mix.flame=it }

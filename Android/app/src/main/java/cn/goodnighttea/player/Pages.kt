@@ -88,7 +88,7 @@ fun TeaRoom(service: PlaybackService, model: ListeningModel, onSave: () -> Unit)
             fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
         Studio(model, service, onSave=onSave) { pool.autoPause() }
     }
-    Segments(listOf("自然声","小道具"),section) {
+    Segments(listOf("白噪音","小道具"),section) {
         if (section != it) pool.autoPause()
         section=it
     }

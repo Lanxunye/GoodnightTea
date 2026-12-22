@@ -49,38 +49,66 @@ final class StudioMix {
     private let mix = AVAudioMixerNode()
     private let noise = AVAudioPlayerNode()
     private let candle = AVAudioPlayerNode()
+    private let beat = AVAudioPlayerNode()
     private let bell = StudioVoices()
     private let gel = StudioVoices()
     private let writer: TrackWriter
     private let bells: [BellTone: AVAudioPCMBuffer]
     private let loops: [BellTone: AVAudioPCMBuffer]
     private let gels: [GelSound: AVAudioPCMBuffer]
+    private let beats: [BeatPreset: AVAudioPCMBuffer]
     private var tone: BellTone
     private var texture = GelSound.organic
+    private var preset: BeatPreset?
     private let bed: AVAudioPCMBuffer
     private let fire: AVAudioPCMBuffer
     private var tapped = false
     var failed: Bool { writer.didFail }
     static var format: AVAudioFormat { AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)! }
 
-    init(url: URL, tone: BellTone, nature: NatureSound = .rain,
+    init(url: URL, kind: ProceduralNoiseKind, tone: BellTone, nature: NatureSound? = nil,
          flame: CandleSound = .soft) throws {
         self.tone = tone
         bells = try Dictionary(uniqueKeysWithValues: BellTone.allCases.map { ($0, try Self.sample($0.url(loop: false))) })
         loops = try Dictionary(uniqueKeysWithValues: BellTone.allCases.map { ($0, try Self.sample($0.url(loop: true))) })
         gels = try Dictionary(uniqueKeysWithValues: GelSound.allCases.map { ($0, try Self.sample($0.url, loop: true)) })
+        beats = try Dictionary(uniqueKeysWithValues: BeatPreset.allCases.map { ($0, try Self.beatBuffer($0)) })
         fire = try Self.sample(flame.url, loop: true)
-        bed = try Self.sample(nature.fileURL, loop: true)
+        if let nature { bed = try Self.sample(nature.fileURL, loop: true) }
+        else { bed = try Self.noiseBuffer(kind) }
         writer = try TrackWriter(url: url)
         engine.attach(mix)
         engine.connect(mix, to: engine.mainMixerNode, format: Self.format)
-        for (node, format) in [(noise, bed.format), (candle, fire.format)] {
+        for (node, format) in [(noise, bed.format), (candle, fire.format), (beat, Self.format)] {
             engine.attach(node)
             engine.connect(node, to: mix, format: format)
         }
         bell.attach(to: engine, mixer: mix, volume: 0.30)
         gel.attach(to: engine, mixer: mix, volume: 0.24)
         mix.outputVolume = 0.75
+    }
+
+    static func beatBuffer(_ preset: BeatPreset) throws -> AVAudioPCMBuffer {
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100),
+              let channels = buffer.floatChannelData else { throw StudioError.sample }
+        buffer.frameLength = buffer.frameCapacity
+        for (c, frequency) in [preset.left, preset.right].enumerated() {
+            let step = 2 * Double.pi * Double(frequency) / 44100
+            for i in 0..<44100 { channels[c][i] = Float(0.24 * sin(step * Double(i))) }
+        }
+        return buffer
+    }
+
+    private static func noiseBuffer(_ kind: ProceduralNoiseKind) throws -> AVAudioPCMBuffer {
+        let length = 44100 * 6
+        guard let signal = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length)),
+              let channels = signal.floatChannelData else { throw StudioError.sample }
+        signal.frameLength = signal.frameCapacity
+        var gen = WhiteNoiseSignalGenerator(seed: .random(in: 1 ... UInt64.max))
+        let samples = gen.render(kind: kind, frameCount: length)
+        for channel in 0..<2 { channels[channel].update(from: samples, count: length) }
+        splice(signal)
+        return signal
     }
 
     private static func sample(_ url: URL?, loop: Bool = false) throws -> AVAudioPCMBuffer {
@@ -124,6 +152,17 @@ final class StudioMix {
         try engine.start()
         noise.play()
         candle.play()
+    }
+
+    func selectBeat(_ next: BeatPreset?, volume: Double) {
+        beat.volume = Float(volume)
+        guard next != preset, engine.isRunning else { return }
+        beat.stop()
+        preset = next
+        if let next, let signal = beats[next] {
+            beat.scheduleBuffer(signal, at: nil, options: .loops)
+            beat.play()
+        }
     }
 
     func selectEffects(_ next: BellTone, _ gelSound: GelSound) {

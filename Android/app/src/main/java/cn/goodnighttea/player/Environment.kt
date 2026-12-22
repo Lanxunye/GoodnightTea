@@ -17,7 +17,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 
-data class Bed(val source: String = "rain", val level: Float = .2f, val fade: Int = 2, val minutes: Int = 0) {
+data class Bed(val source: String = "white", val level: Float = .2f, val fade: Int = 2, val minutes: Int = 0) {
     val warn get() = level >= .70f && (minutes == 0 || minutes >= 30)
     fun encode() = "$source|$level|$fade|$minutes"
     companion object {
@@ -32,8 +32,9 @@ data class Bed(val source: String = "rain", val level: Float = .2f, val fade: In
     }
 }
 
-val builtInSounds = mapOf("rain" to R.raw.rain,"stream" to R.raw.stream,"birds" to R.raw.birds,"wind" to R.raw.wind)
-private val defaults = mapOf("轻雨" to Bed("rain"), "溪水" to Bed("stream",.18f))
+val builtInSounds = mapOf("rain" to R.raw.rain,"stream" to R.raw.stream,"birds" to R.raw.birds,"wind" to R.raw.wind,"white" to R.raw.noise, "pink" to R.raw.pink, "brown" to R.raw.brown)
+private val defaults = mapOf("柔和粉噪" to Bed("pink"), "低沉棕噪" to Bed("brown",.18f),
+    "纯净白噪" to Bed("white",.16f))
 
 private fun copySound(context: Context, uri: Uri): String {
     val id = UUID.randomUUID().toString()
@@ -59,7 +60,7 @@ fun Environment(service: PlaybackService, model: ListeningModel) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("environment",0) }
     var entries by remember { mutableStateOf(prefs.all.toMap()) }
-    val names = linkedMapOf("rain" to "雨声","stream" to "溪水","birds" to "鸟鸣","wind" to "风声")
+    val names = linkedMapOf("rain" to "雨声","stream" to "溪水","birds" to "鸟鸣","wind" to "风声","white" to "白噪音", "pink" to "粉红噪音", "brown" to "棕噪音")
     val presets = defaults.toMutableMap()
     for ((key, value) in entries) {
         if (key.startsWith("file:")) names[key.drop(5)] = value.toString().substringBefore('\n')

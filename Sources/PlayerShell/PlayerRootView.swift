@@ -45,7 +45,7 @@ public struct PlayerRootView: View {
                             VStack(alignment: .leading, spacing: 14) {
                                 Label("音声保存在本机，播放时可以锁屏或设置定时关闭。", systemImage: "moon.zzz")
                                 Label("健康数据与麦克风按需授权，录音仅保存在本机。", systemImage: "hand.raised")
-                                Label("音声用于放松，不提供诊断或治疗。请在适合休息的环境中使用。", systemImage: "headphones")
+                                Label("音声和节拍用于放松，不提供诊断或治疗。请在适合休息的环境中使用。", systemImage: "headphones")
                             }.font(.subheadline)
                         }
                         Toggle("我已满十八岁", isOn: $age)

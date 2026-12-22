@@ -29,6 +29,7 @@ import kotlin.math.*
 val bellSingles = listOf(R.raw.hand_bell, R.raw.bell7, R.raw.bell9, R.raw.bell11)
 val bellLoops = listOf(R.raw.bell3loop, R.raw.bell7loop, R.raw.bell9loop, R.raw.bell11loop)
 val tones = listOf("黄铜", "自然", "古董", "银铃")
+val beats = listOf(2,6,10,16)
 
 fun bellSeconds(h: String, m: String, s: String): Int? {
     val parts = listOf(h,m,s).map { if (it.isBlank()) 0 else it.toIntOrNull() ?: return null }
@@ -89,14 +90,15 @@ fun Props(service: PlaybackService, hit: (Int) -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val bell = service.bell
     val fire = service.fire
+    val beat = service.beat
     var shake by remember { mutableStateOf(false) }
     var foreground by remember { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { foreground = false; service.stopProps() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { foreground = true }
     DisposableEffect(Unit) { onDispose { bell.stop() } }
     Sheet("小道具") {
-        Choices(listOf("女仆摇铃","史莱姆","香薰蜡烛"), tab) { if (it != tab) bell.stop(); tab = it }
-        if (listOf(bell, fire).any { it.error }) Text("音效播放失败，请重试")
+        Choices(listOf("女仆摇铃","史莱姆","香薰蜡烛","脑波"), tab) { if (it != tab) bell.stop(); tab = it }
+        if (listOf(bell, fire, beat).any { it.error }) Text("音效播放失败，请重试")
         when (tab) {
             0 -> {
                 var tone by remember { mutableIntStateOf(prefs.getInt("tone",0)) }
@@ -166,8 +168,27 @@ fun Props(service: PlaybackService, hit: (Int) -> Unit) {
                     Text(if (fire.scheduled) "取消预约" else if (lit) "熄灭" else "点燃蜡烛")
                 }
             }
+            else -> {
+                val night = MaterialTheme.colorScheme.surface.luminance() < .4f
+                val phase = if (beat.active) rememberInfiniteTransition(label="双耳节拍")
+                    .animateFloat(0f,2f*PI.toFloat(),infiniteRepeatable(tween(3000,easing=LinearEasing)),label="波形") else null
+                Canvas(Modifier.fillMaxWidth().height(148.dp)) {
+                    beatArt(service.preset,phase?.value ?: 0f,night)
+                }
+                Text("双耳节拍 · 戴立体声耳机，从低音量试听")
+                Choices(beats.map { "$it Hz" }, service.preset) { beat.stop(); service.preset=it }
+                val half=beats[service.preset]/2
+                Text("左耳 ${180-half} Hz   右耳 ${180+half} Hz")
+                val times=listOf(5,15,30)
+                Choices(times.map { "$it 分钟" },service.beatTime) { beat.stop(); service.beatTime=it }
+                Slider(beat.volume,beat::adjust)
+                Button({ if (beat.active) beat.stop() else beat.start(
+                    listOf(R.raw.beat2,R.raw.beat6,R.raw.beat10,R.raw.beat16)[service.preset],times[service.beatTime]*60) }) {
+                    Text(if (beat.active) "停止节拍" else "播放双耳节拍")
+                }
+            }
         }
-        if (fire.active || bell.active) OutlinedButton(service::stopProps) { Text("停止所有道具") }
+        if (fire.active || beat.active || bell.active) OutlinedButton(service::stopProps) { Text("停止所有道具") }
     }
 }
 

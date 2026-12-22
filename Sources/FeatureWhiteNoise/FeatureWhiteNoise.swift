@@ -6,6 +6,13 @@ import Foundation
 import UIKit
 #endif
 
+public enum ProceduralNoiseKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case white, pink, brown
+    public var id: String { rawValue }
+    public var displayName: String {
+        switch self { case .white: "白噪音"; case .pink: "粉红噪音"; case .brown: "棕噪音" }
+    }
+}
 
 public struct EnvironmentSoundLicense: Codable, Sendable, Equatable, Hashable {
     public var licenseName: String
@@ -31,10 +38,12 @@ public struct LicensedEnvironmentSound: Identifiable, Codable, Sendable, Equatab
 }
 
 public enum WhiteNoiseSource: Codable, Sendable, Equatable, Hashable {
+    case procedural(ProceduralNoiseKind)
     case nature(NatureSound)
     case environment(LicensedEnvironmentSound)
     public var displayName: String {
         switch self {
+        case let .procedural(kind): kind.displayName
         case let .nature(sound): sound.title
         case let .environment(sound): sound.title
         }
@@ -58,11 +67,11 @@ public struct WhiteNoisePreset: Identifiable, Codable, Sendable, Equatable {
     }
 
     public static let builtIns: [Self] = [
-        .init(name: "轻雨", source: .nature(.rain), volume: 0.20,
+        .init(name: "柔和粉噪", source: .procedural(.pink), volume: 0.20,
               fade: .init(fadeIn: 2_000, fadeOut: 2_000), isBuiltIn: true),
-        .init(name: "溪水", source: .nature(.stream), volume: 0.18,
+        .init(name: "低沉棕噪", source: .procedural(.brown), volume: 0.18,
               fade: .init(fadeIn: 2_000, fadeOut: 2_000), isBuiltIn: true),
-        .init(name: "风声", source: .nature(.wind), volume: 0.16,
+        .init(name: "纯净白噪", source: .procedural(.white), volume: 0.16,
               fade: .init(fadeIn: 2_000, fadeOut: 2_000), isBuiltIn: true)
     ]
 }
@@ -93,7 +102,7 @@ public struct HearingRiskWarning: Error, Codable, Sendable, Equatable {
     public var message: String
     public init(volume: Double, plannedDuration: Milliseconds?) {
         self.volume = volume; self.plannedDuration = plannedDuration
-        self.message = "高音量长时间播放可能增加听力风险。请降低系统和自然声音量，并定时休息。"
+        self.message = "高音量长时间播放可能增加听力风险。请降低系统和白噪音音量，并定时休息。"
     }
 }
 
@@ -106,6 +115,37 @@ public enum WhiteNoiseEngineError: Error, Sendable, Equatable {
     case noPreparedSource
 }
 
+/// Stateful deterministic generator used by both the real-time node and offline tests.
+public struct WhiteNoiseSignalGenerator: Sendable {
+    private var rng: UInt64
+    private var pink0 = 0.0, pink1 = 0.0, pink2 = 0.0
+    private var brown = 0.0
+    public init(seed: UInt64 = 0xC0FFEE) { rng = seed == 0 ? 1 : seed }
+
+    public mutating func render(kind: ProceduralNoiseKind, frameCount: Int) -> [Float] {
+        guard frameCount > 0 else { return [] }
+        return (0..<frameCount).map { _ in Float(next(kind: kind)) }
+    }
+
+    private mutating func next(kind: ProceduralNoiseKind) -> Double {
+        rng = rng &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        let white = Double(Int64(bitPattern: rng)) / Double(Int64.max)
+        let value: Double
+        switch kind {
+        case .white:
+            value = white * 0.30
+        case .pink:
+            pink0 = 0.99765 * pink0 + white * 0.0990460
+            pink1 = 0.96300 * pink1 + white * 0.2965164
+            pink2 = 0.57000 * pink2 + white * 1.0526913
+            value = (pink0 + pink1 + pink2 + white * 0.1848) * 0.055
+        case .brown:
+            brown = (brown + 0.025 * white) / 1.025
+            value = brown * 0.65
+        }
+        return min(0.35, max(-0.35, value))
+    }
+}
 
 public enum WhiteNoiseDSP {
     public static func peak(_ samples: [Float]) -> Float { samples.lazy.map { abs($0) }.max() ?? 0 }
@@ -128,6 +168,7 @@ public enum WhiteNoiseDSP {
     }
 
     /// Reference offline mix with saturation. Runtime layers share one playback-owned session;
+    /// procedural output also reserves headroom before reaching the system mixer.
     public static func mix(main: [Float], noise: [Float], noiseVolume: Double) -> [Float] {
         let count = max(main.count, noise.count)
         guard count > 0 else { return [] }
@@ -396,6 +437,7 @@ public actor WhiteNoiseEngine {
 actor AVWhiteNoiseRenderer: WhiteNoiseRendering {
     private let engine = AVAudioEngine()
     private let layerMixer = AVAudioMixerNode()
+    private var sourceNode: AVAudioSourceNode?
     private var playerNode: AVAudioPlayerNode?
     private var environmentBuffer: AVAudioPCMBuffer?
     private var targetVolume: Float = 0
@@ -403,9 +445,16 @@ actor AVWhiteNoiseRenderer: WhiteNoiseRendering {
     init() { engine.attach(layerMixer); engine.connect(layerMixer, to: engine.mainMixerNode, format: nil) }
 
     func load(_ source: WhiteNoiseSource) async throws {
-        engine.stop(); playerNode.map { engine.detach($0) }
-        playerNode = nil; environmentBuffer = nil
+        engine.stop(); sourceNode.map { engine.detach($0) }; playerNode.map { engine.detach($0) }
+        sourceNode = nil; playerNode = nil; environmentBuffer = nil
         switch source {
+        case let .procedural(kind):
+            let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
+            let state = RealtimeNoiseState(kind: kind)
+            let node = AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList in
+                state.fill(audioBufferList, frames: Int(frameCount)); return noErr
+            }
+            sourceNode = node; engine.attach(node); engine.connect(node, to: layerMixer, format: format)
         case let .nature(sound):
             guard let url = sound.fileURL else { throw WhiteNoiseEngineError.environmentFileUnavailable }
             try loadFile(url)
@@ -463,6 +512,18 @@ actor AVWhiteNoiseRenderer: WhiteNoiseRendering {
     }
 }
 
+private final class RealtimeNoiseState: @unchecked Sendable {
+    private var generator = WhiteNoiseSignalGenerator(seed: UInt64.random(in: 1...UInt64.max))
+    private let kind: ProceduralNoiseKind
+    init(kind: ProceduralNoiseKind) { self.kind = kind }
+    func fill(_ audioBufferList: UnsafeMutablePointer<AudioBufferList>, frames: Int) {
+        let samples = generator.render(kind: kind, frameCount: frames)
+        for buffer in UnsafeMutableAudioBufferListPointer(audioBufferList) {
+            guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+            for frame in 0..<frames { data[frame] = samples[frame] }
+        }
+    }
+}
 
 public actor WhiteNoisePresetStore {
     private let fileURL: URL

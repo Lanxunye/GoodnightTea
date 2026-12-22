@@ -21,7 +21,7 @@ struct TeaRoom: View {
                     .buttonStyle(.borderedProminent).tint(TeaTheme.fill).buttonBorderShape(.capsule)
             }.padding(.top, 10).padding(.horizontal, 20)
             Picker("声音", selection: $sounds) {
-                Text("自然声").tag(true)
+                Text("白噪音").tag(true)
                 Text("小道具").tag(false)
             }.pickerStyle(.segmented).padding(.horizontal, 20)
             if sounds { WhiteNoiseView(model: noise) }
@@ -155,9 +155,22 @@ private struct RecordingSheet: View {
                 Text("点「+秒数」开始计时，再点可续时。连续播放时点「+秒数」会从现在开始倒计时。")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            GroupBox("脑波 · 双耳节拍") {
+                Picker("节拍", selection: $recorder.beat) {
+                    Text("关闭").tag(nil as BeatPreset?)
+                    ForEach(BeatPreset.allCases, id: \.self) { preset in
+                        Text(preset.title + " · " + String(preset.rawValue) + " Hz").tag(Optional(preset))
+                    }
+                }.pickerStyle(.menu)
+                if recorder.beat != nil {
+                    level("脑波", "headphones", $recorder.beatVolume)
+                    Text("保留左右声道，建议戴耳机低音量试听。").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             GroupBox("底声与烛火") {
                 Picker("底声", selection: $recorder.source) {
                     ForEach(NatureSound.allCases, id: \.self) { Text($0.title).tag(WhiteNoiseSource.nature($0)) }
+                    ForEach(ProceduralNoiseKind.allCases) { Text($0.displayName).tag(WhiteNoiseSource.procedural($0)) }
                 }.disabled(recorder.state != .idle)
                 level("底声", "waveform", $recorder.noise)
                 Picker("烛火音色", selection: $recorder.flame) {
